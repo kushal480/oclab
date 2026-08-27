@@ -1,0 +1,15 @@
+{
+  "name": "Option Chain Lab",
+  "short_name": "OC Lab",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07080d",
+  "theme_color": "#07080d",
+  "orientation": "any",
+  "icons": [{
+    "src": "/icon.svg",
+    "sizes": "512x512",
+    "type": "image/svg+xml",
+    "purpose": "any"
+  }]
+}
