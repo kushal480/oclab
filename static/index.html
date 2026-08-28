@@ -4,24 +4,28 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
 <meta name="theme-color" content="#07080d"/>
 <link rel="manifest" href="/manifest.json"/>
 <title>OC Lab</title>
 <style>
 :root{--bg:#07080d;--card:#10131b;--line:#232838;--text:#e8edf7;--muted:#8b93a7;--up:#3ddc97;--down:#ff5d73;--gold:#e7b84a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:calc(14px + env(safe-area-inset-top)) 14px 28px;max-width:430px;margin:0 auto}
-.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:calc(14px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto}
+.wrap{width:100%}
+.nav{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;gap:12px}
 .brand{font-size:.78rem;letter-spacing:.18em;font-weight:700}
 .sub{color:var(--muted);font-size:.65rem;margin-top:2px}
-button,select,input{border:1px solid var(--line);background:#141824;color:var(--text);border-radius:12px;min-height:42px;padding:0 12px}
+.when{color:#c9d4a3;font-size:.72rem;margin-top:4px;letter-spacing:.02em}
+button,select,input{border:1px solid var(--line);background:#141824;color:var(--text);border-radius:12px;min-height:42px;padding:0 12px;font-size:16px}
 .chips{display:flex;gap:6px;margin-bottom:8px}
 .chips button{flex:1;border-radius:999px;color:var(--muted)}
 .chips button.on{background:#1a3358;color:#cfe2ff}
 .search{display:flex;gap:6px;margin-bottom:8px}
 .search input{flex:1}
 .search button,.refresh,.iconbtn{background:#1a3358;color:#d6e8ff;font-weight:650;border:0}
-.iconbtn{border-radius:999px;padding:0 14px}
+.iconbtn{border-radius:999px;padding:0 14px;flex-shrink:0}
 .px{font-size:2.1rem;font-weight:720}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
 .k{color:var(--muted);font-size:.64rem;letter-spacing:.12em;text-transform:uppercase}
@@ -36,7 +40,6 @@ button,select,input{border:1px solid var(--line);background:#141824;color:var(--
 .dot{position:absolute;top:-4px;width:10px;height:10px;background:#fff;border-radius:50%;transform:translateX(-5px)}
 .meter{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--down),var(--gold),var(--up));position:relative;margin:12px 0}
 .needle{position:absolute;top:-4px;width:3px;height:16px;background:#fff}
-.rings{display:flex;justify-content:space-between;text-align:center;margin-top:10px}
 .note{font-size:.82rem;line-height:1.5;color:#c9d0de}
 .warn{background:#241c0d;border-color:#5a4314;color:#f3d7a1;font-size:.8rem}
 .refresh{width:100%;min-height:48px;border-radius:14px;letter-spacing:.08em}
@@ -45,9 +48,25 @@ select{width:100%;margin-bottom:8px}
 .mv3{display:flex;gap:8px;text-align:center;margin-top:8px}
 .mv3 div{flex:1;background:#161a24;border-radius:14px;padding:10px 4px}
 .mv3 b{display:block;font-size:1.25rem}
+.grid2{display:block}
+@media (min-width:700px){
+  body{max-width:920px;padding:24px 28px 40px}
+  .px{font-size:2.6rem}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid2 .card{margin:0}
+  .chips button,.iconbtn,button.refresh{min-height:46px}
+}
+@media (min-width:1100px){
+  body{max-width:1080px}
+}
 </style></head>
 <body>
-<div class="nav"><div><div class="brand">OC LAB</div><div class="sub" id="mkt">ANALYSIS</div></div>
+<div class="wrap">
+<div class="nav"><div>
+  <div class="brand">OC LAB</div>
+  <div class="sub" id="mkt">ANALYSIS</div>
+  <div class="when" id="when">Last data —</div>
+</div>
 <button class="iconbtn" id="topRef">Refresh</button></div>
 <div class="chips" id="chips"><button data-s="NIFTY" class="on">NIFTY</button><button data-s="BANKNIFTY">BANKNIFTY</button><button data-s="SENSEX">SENSEX</button></div>
 <div class="search"><input id="q" placeholder="Search stock · RELIANCE" autocapitalize="characters"/><button id="go">Go</button></div>
@@ -55,11 +74,18 @@ select{width:100%;margin-bottom:8px}
 <div id="alert"></div><div id="app">Loading…</div>
 <button class="refresh" id="ref">REFRESH REPORT</button>
 <div class="foot" id="srcfoot">Public snapshot feed. Not Dhan. Not a signal.</div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
-let symbol='NIFTY',expiry='';
+let symbol='NIFTY',expiry='',timer=null;
 const fmt=(n,d=2)=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d});
 const cls=n=>n>0?'up':n<0?'down':'';
+function niceTime(iso, fallback){
+  if(!iso) return fallback || '—';
+  const d=new Date(iso);
+  if(isNaN(d)) return fallback || iso;
+  return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST';
+}
 function stance(w,mv){
   if(!w) return null;
   let hold=+w.p_hold_range||50, score=+w.score||0;
@@ -80,11 +106,14 @@ function paint(d){
   const m=d.market||{},s=d.spot||{},mv=d.market_view,fv=d.futures_view,w=d.walls,rng=d.ranges,a=d.analysis||{};
   const st=stance(w,mv);
   $('mkt').textContent=(m.label||'ANALYSIS');
-  $('srcfoot').textContent=(d.provider==='dhan'?'Data: Dhan API':'Data: public snapshot — not Dhan')+' · Not a signal';
+  const stamp=niceTime(d.fetched_at, m.ist);
+  const live=d.live===false||d.stale?'snapshot':'live fetch';
+  $('when').textContent='Last data '+stamp+(d.stale?' · cached':'');
+  $('srcfoot').textContent=(d.provider==='dhan'?'Data: Dhan API':'Data: public snapshot — not Dhan')+' · '+live+' · Not a signal';
   const exps=d.expiries||[]; expiry=d.expiry||expiry;
   $('expiry').innerHTML=exps.map(e=>`<option ${e===expiry?'selected':''}>${e}</option>`).join('')||'<option>No expiry</option>';
   let al='';
-  if(!m.open) al+='<div class="card warn">Market closed. Last snapshot.</div>';
+  if(!m.open) al+='<div class="card warn">Market closed. Showing last snapshot.</div>';
   if(d.chain_error) al+=`<div class="card warn">${d.chain_error}</div>`;
   if(d.fetch_error) al+=`<div class="card warn">${d.fetch_error}</div>`;
   $('alert').innerHTML=al;
@@ -107,6 +136,7 @@ function paint(d){
   <div class="s">From OI walls + PCR + ΔOI. Heuristic, not a forecast.</div>`:'<div class="s">Need option book for market view.</div>'}
   ${mv?`<div class="s" style="margin-top:8px">Book: ${mv.label} · PCR ${fmt(mv.pcr_oi,2)} · Puts ${fmt(mv.put_pct,0)}% / Calls ${fmt(mv.call_pct,0)}%</div>`:''}
   </div>
+  <div class="grid2">
   <div class="card"><div class="k">Futures</div>
   ${fv?`<div class="split"><div><div class="v">${fmt(fv.near.ltp,2)}</div><div class="s">${fv.near.symbol||'Near'}</div></div>
   <div><div class="v ${fv.premium>=0?'up':'down'}">${fv.premium>=0?'+':''}${fmt(fv.premium,2)}</div><div class="s">${fv.stance}</div></div>
@@ -116,6 +146,7 @@ function paint(d){
   <div><div class="s gold">MAX PAIN</div><div class="v gold">${a.max_pain?fmt(a.max_pain,0):'—'}</div></div>
   <div><div class="s down">RESISTANCE</div><div class="v down">${callW?fmt(callW,0):'—'}</div></div></div>
   <div class="track"><div class="dot" style="left:${pos}%"></div></div></div>
+  </div>
   <div class="card"><div class="k">Range + bias</div>
   ${rng?`<div class="split"><div><div class="s">Today</div><div class="v">${fmt(rng.today.low,0)} – ${fmt(rng.today.high,0)}</div></div>
   <div><div class="s">Expiry</div><div class="v">${fmt(rng.expiry.low,0)} – ${fmt(rng.expiry.high,0)}</div></div></div>`:''}
@@ -129,4 +160,5 @@ $('q').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click();});
 $('expiry').onchange=()=>{expiry=$('expiry').value;load(true);};
 $('ref').onclick=$('topRef').onclick=()=>load(true);
 $('q').value=symbol;load(true);
+clearInterval(timer);timer=setInterval(()=>load(false),30000);
 </script></body></html>
